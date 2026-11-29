@@ -680,6 +680,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadmpeg-sldprt-tree"
+version = "0.6.12"
+dependencies = [
+ "flate2",
+]
+
+[[package]]
 name = "cadmpeg-tessellate"
 version = "0.7.1"
 dependencies = [
