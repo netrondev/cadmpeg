@@ -32,6 +32,7 @@ fn nist_ftc_07_agrees_with_its_ap242_model() {
     nist_ftc_07_plane_semicircle_follows_the_edge_interval(&decoded);
     nist_ftc_07_solid_measures_the_step_validation_properties(&decoded);
     nist_ftc_07_transfers_the_semantic_step_geometric_tolerances(&decoded);
+    nist_ftc_07_states_its_sketches_and_their_values(&decoded);
 }
 
 fn nist_ftc_07_transfers_every_solid_face_carrier(decoded: &EditableDecodeResult) {
@@ -942,5 +943,119 @@ fn nist_ftc_07_transfers_the_semantic_step_geometric_tolerances(decoded: &Editab
             })
             .unwrap_or_else(|| panic!("no decoded {kind:?} {inches} in {datums:?}"));
         decoded_tolerances.swap_remove(position);
+    }
+}
+
+/// The sketch geometry agrees with three independent records: each curve
+/// end with its point record, the arc radius with its radius value, and the
+/// arc center with the origin values of an axis system.
+fn nist_ftc_07_states_its_sketches_and_their_values(decoded: &EditableDecodeResult) {
+    use cadmpeg_ir::design::ops::sketch::{DefiningRole, EntityDefinition, PlanarCurve};
+    use cadmpeg_ir::design::parameter::ParameterValue;
+
+    let design = &decoded.ir().design;
+    assert_eq!(design.sketches.len(), 2);
+    let curve = |id: &cadmpeg_ir::design::ids::SketchEntityId| {
+        let entity = design
+            .sketch_entities
+            .iter()
+            .find(|entity| entity.id == *id)
+            .expect("role names a stated entity");
+        match &entity.definition {
+            EntityDefinition::Free(curve) => curve.clone(),
+            EntityDefinition::Defined { .. } => panic!("sketch entity is not free"),
+        }
+    };
+    let mut kinds = [0_usize; 3];
+    let mut ends = 0;
+    for entity in &design.sketch_entities {
+        let EntityDefinition::Free(own) = &entity.definition else {
+            panic!("sketch entity is not free");
+        };
+        match own {
+            PlanarCurve::Point(_) => kinds[0] += 1,
+            PlanarCurve::Line { .. } => kinds[1] += 1,
+            PlanarCurve::Arc { .. } => kinds[2] += 1,
+            other => panic!("unexpected sketch curve {other:?}"),
+        }
+        let PlanarCurve::Point(point) = own else {
+            continue;
+        };
+        for role in &entity.roles {
+            let PlanarCurve::Line { start, end } = curve(&role.of) else {
+                continue;
+            };
+            let at = match role.role {
+                DefiningRole::Start => start.get(),
+                DefiningRole::End => end.get(),
+                _ => continue,
+            };
+            let point = point.get();
+            assert!(
+                (at.u - point.u).hypot(at.v - point.v) < 1e-4,
+                "{} is not at its end of {}",
+                entity.id,
+                role.of
+            );
+            ends += 1;
+        }
+    }
+    assert_eq!(kinds, [13, 7, 1]);
+    assert!(ends > 0, "no line end names a point record");
+
+    let value = |owner: &str, name: &str| {
+        let parameter = design
+            .parameters
+            .iter()
+            .find(|parameter| {
+                parameter
+                    .name
+                    .as_ref()
+                    .is_some_and(|stated| stated.as_str() == name)
+                    && matches!(
+                        &parameter.owner,
+                        Some(cadmpeg_ir::design::parameter::ParameterOwner::Feature(feature))
+                            if feature.as_str() == owner
+                    )
+            })
+            .unwrap_or_else(|| panic!("no parameter {name} of {owner}"));
+        match parameter.value {
+            Some(ParameterValue::Number(value)) => value.get(),
+            _ => panic!("parameter {name} holds no number"),
+        }
+    };
+    let (sketch, arc) = design
+        .sketch_entities
+        .iter()
+        .find_map(|entity| match &entity.definition {
+            EntityDefinition::Free(PlanarCurve::Arc { center, radius, .. }) => {
+                Some((&entity.sketch, (center.get(), radius.get())))
+            }
+            _ => None,
+        })
+        .expect("one arc");
+    let sketch = design
+        .sketches
+        .iter()
+        .find(|stated| stated.id == *sketch)
+        .expect("the arc's sketch");
+    assert!((arc.1 - value(sketch.owner.as_str(), "Radius")).abs() < 1e-9);
+    let cadmpeg_ir::design::ops::sketch::SketchPlane::Placed(plane) = &sketch.plane else {
+        panic!("sketch plane is not placed");
+    };
+    let frame = plane.resolved.as_ref().expect("the sketch frame is read");
+    let (origin, x, y) = (
+        frame.origin.get(),
+        frame.x_axis.as_raw(),
+        frame.y_axis.as_raw(),
+    );
+    let center = [
+        origin.x + arc.0.u * x.x + arc.0.v * y.x,
+        origin.y + arc.0.u * x.y + arc.0.v * y.y,
+        origin.z + arc.0.u * x.z + arc.0.v * y.z,
+    ];
+    let axis_system = "catia:outer:feature#0000376162-0000001189";
+    for (at, name) in center.into_iter().zip(["OriginX", "OriginY", "OriginZ"]) {
+        assert!((at - value(axis_system, name)).abs() < 1e-9, "{name}");
     }
 }

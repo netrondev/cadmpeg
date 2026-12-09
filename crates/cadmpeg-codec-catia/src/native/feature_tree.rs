@@ -194,7 +194,7 @@ pub(crate) fn compact_class(
 
 /// One field token at the start of `bytes` and the bytes after it: the wide
 /// field `32 <ordinal:u32le>` or one tag byte.
-fn field_token(bytes: &[u8]) -> Option<(CatiaFieldToken, &[u8])> {
+pub(super) fn field_token(bytes: &[u8]) -> Option<(CatiaFieldToken, &[u8])> {
     match bytes {
         [0x32, ..] => Some((
             CatiaFieldToken::Wide(View::u32_le_at(bytes, 1)?),
@@ -207,7 +207,10 @@ fn field_token(bytes: &[u8]) -> Option<(CatiaFieldToken, &[u8])> {
 
 /// The catalog entry a field token selects: zero-based ordinal `tag − 34`
 /// for a tag, one-based `ordinal` for a wide field.
-fn token_entry(catalog: &CatiaCatalog, token: CatiaFieldToken) -> Option<&CatiaCatalogEntry> {
+pub(super) fn token_entry(
+    catalog: &CatiaCatalog,
+    token: CatiaFieldToken,
+) -> Option<&CatiaCatalogEntry> {
     let index = match token {
         CatiaFieldToken::Tag(tag) => usize::from(tag.checked_sub(COMPACT_TAG_BASE)?),
         CatiaFieldToken::Wide(ordinal) => usize::try_from(ordinal.checked_sub(1)?).ok()?,
@@ -508,7 +511,10 @@ fn design_class(class: &CatiaCompactClass) -> CatiaDesignClass {
 
 /// The `7C0A` payload bytes of a nested object record: the record's last
 /// `payload.size` bytes.
-fn object_payload<'b>(bytes: &'b [u8], object: &super::CatiaObjectRecord) -> Option<&'b [u8]> {
+pub(super) fn object_payload<'b>(
+    bytes: &'b [u8],
+    object: &super::CatiaObjectRecord,
+) -> Option<&'b [u8]> {
     if object.inline_body.is_some() || object.payload.size == 0 {
         return None;
     }

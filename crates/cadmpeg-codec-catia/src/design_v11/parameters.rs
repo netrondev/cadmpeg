@@ -213,7 +213,7 @@ fn literal(value: &Value) -> Option<Node<ParameterRef>> {
     }
 }
 
-fn number(value: f64, unit: Option<UnitSymbol>) -> Option<Node<ParameterRef>> {
+pub(super) fn number(value: f64, unit: Option<UnitSymbol>) -> Option<Node<ParameterRef>> {
     let power = NonZeroI8::new(1)?;
     let node = Node::Number {
         value: NonNegativeReal::new(value.abs())?,

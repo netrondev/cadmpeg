@@ -179,6 +179,7 @@ use e5_curve_support::CatiaE5CurveSupportRecord;
 use e5_edge::CatiaE5EdgeRecord;
 use e5_nurbs_limits::CatiaE5NurbsLimitRecord;
 
+pub(crate) mod compact_design;
 pub(crate) mod feature_tree;
 use feature_tree::CatiaFeatureContainer;
 

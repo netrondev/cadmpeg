@@ -3915,6 +3915,12 @@ fn finish_decode(
         let definitions = ir.model.product_definitions.clone();
         let reported = report.losses.len();
         if let Err(error) = ctx.run_part(|| {
+            let compact = crate::native::compact_design::read(
+                ctx,
+                &scan.data,
+                &native,
+                &modeling_graph_scope,
+            )?;
             crate::design_v11::project(
                 ctx,
                 &mut ir,
@@ -3924,6 +3930,7 @@ fn finish_decode(
                     parameters: &formula_transfer.parameters,
                     constraints: &design_feature_transfer.constraints,
                     operations: &design_feature_transfer.operations,
+                    compact: compact.as_ref(),
                 },
                 &mut report.losses,
             )

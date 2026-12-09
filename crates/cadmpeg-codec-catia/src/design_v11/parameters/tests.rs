@@ -445,6 +445,7 @@ fn a_parameter_whose_signature_declares_no_value_type_has_its_values_kind() {
                 parameters: &records,
                 constraints: &[],
                 operations: &[],
+                compact: None,
             },
             &mut losses,
         )

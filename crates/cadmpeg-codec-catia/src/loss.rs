@@ -226,6 +226,18 @@ pub(crate) enum CatiaLossCode {
     DesignSketchEntitiesUnread,
     /// Sketch constraints of a kind other than native are not restated.
     DesignSketchConstraintsUnstated,
+    /// Sketch geometry records with no data block of their class's form are
+    /// not stated.
+    DesignSketchGeometryUnread,
+    /// Compact-form sketches state no construction flag and no constraint.
+    DesignSketchFlagsUnread,
+    /// An extrusion limit of a type other than a length is not stated.
+    DesignExtrudeLimitUnread,
+    /// An extrusion along the support of its sketch's plane is stated along
+    /// the sketch normal.
+    DesignExtrudeDirectionAssumed,
+    /// Scalar value records that no stated feature owns are not stated.
+    DesignValuesUnowned,
     /// Materials, unbound NURBS caches, and document metadata were not transferred.
     AttributesMaterialsMetadataNotTransferred,
     /// Dimension scalars retain no admitted physical-quantity discriminator.
@@ -363,6 +375,11 @@ impl CatiaLossCode {
             Self::DesignRollbackUnread => "design.rollback-unread",
             Self::DesignSketchEntitiesUnread => "design.sketch-entities-unread",
             Self::DesignSketchConstraintsUnstated => "design.sketch-constraints-unstated",
+            Self::DesignSketchGeometryUnread => "design.sketch-geometry-unread",
+            Self::DesignSketchFlagsUnread => "design.sketch-flags-unread",
+            Self::DesignExtrudeLimitUnread => "design.extrude-limit-unread",
+            Self::DesignExtrudeDirectionAssumed => "design.extrude-direction-assumed",
+            Self::DesignValuesUnowned => "design.values-unowned",
             Self::AttributesMaterialsMetadataNotTransferred => {
                 "attributes.materials-metadata-not-transferred"
             }
@@ -509,7 +526,12 @@ impl CatiaLossCode {
             | Self::DesignSetsUnlisted
             | Self::DesignRollbackUnread
             | Self::DesignSketchEntitiesUnread
-            | Self::DesignSketchConstraintsUnstated => LossTaxonomy::FeatureHistoryRetained,
+            | Self::DesignSketchConstraintsUnstated
+            | Self::DesignSketchGeometryUnread
+            | Self::DesignSketchFlagsUnread
+            | Self::DesignExtrudeLimitUnread
+            | Self::DesignExtrudeDirectionAssumed
+            | Self::DesignValuesUnowned => LossTaxonomy::FeatureHistoryRetained,
         }
     }
 
@@ -633,6 +655,11 @@ mod tests {
                 "design.rollback-unread",
                 "design.sketch-entities-unread",
                 "design.sketch-constraints-unstated",
+                "design.sketch-geometry-unread",
+                "design.sketch-flags-unread",
+                "design.extrude-limit-unread",
+                "design.extrude-direction-assumed",
+                "design.values-unowned",
                 "attributes.materials-metadata-not-transferred",
                 "attributes.dimension-quantity-unresolved",
                 "attributes.pmi-tolerance-untransferred",

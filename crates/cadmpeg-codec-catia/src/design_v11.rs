@@ -17,11 +17,13 @@ use cadmpeg_ir::CadIr;
 use crate::decode::ModelingGraphScope;
 use crate::formula::record::Parameter;
 use crate::loss::CatiaLossCode;
+use crate::native::compact_design::CompactDesign;
 use crate::native::CatiaNative;
 use crate::operation::Record as OperationRecord;
 use crate::sketch::record::ConstraintRecord;
 
 pub(crate) mod classes;
+mod compact;
 mod datums;
 mod history;
 mod operations;
@@ -35,6 +37,8 @@ pub(crate) struct Records<'a> {
     pub(crate) parameters: &'a [Parameter],
     pub(crate) constraints: &'a [ConstraintRecord],
     pub(crate) operations: &'a [OperationRecord],
+    /// The compact-form design records of the part graph.
+    pub(crate) compact: Option<&'a CompactDesign>,
 }
 
 /// Project the decoded design records of `ir` into its v11 design layer, and
@@ -62,14 +66,7 @@ pub(crate) fn project(
     }
     let definition = root_definition(ctx, ir)?;
     parameters::project(ctx, ir, records.parameters, &definition, losses)?;
-    let roots = history::project(
-        ctx,
-        ir,
-        tree.as_ref(),
-        records.constraints,
-        records.operations,
-        losses,
-    )?;
+    let roots = history::project(ctx, ir, tree.as_ref(), records, &definition, losses)?;
     if roots.is_empty() && ir.design.parameters.is_empty() {
         return Ok(());
     }

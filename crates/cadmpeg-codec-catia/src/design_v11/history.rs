@@ -14,13 +14,16 @@ use cadmpeg_ir::design::ops::sketch::{Planar, Sketch, SketchConstraint};
 use cadmpeg_ir::design::options::NativeOptions;
 use cadmpeg_ir::design::refs::Member;
 use cadmpeg_ir::design::selection::Anchor;
+use cadmpeg_ir::ids::ProductDefinitionId;
 use cadmpeg_ir::native::native_record_id;
 use cadmpeg_ir::report::loss::LossNote;
 use cadmpeg_ir::CadIr;
 
+use super::compact::Compact;
 use super::operations::{self, Stated};
 use super::selections::{self, Place};
 use super::tree::{BooleanTools, Evidence, Item, Set, SetKind, Tree};
+use super::Records;
 use super::{classes, sketches};
 use crate::ids::neutral_history_id;
 use crate::loss::{identity_statement, CatiaLossCode};
@@ -33,11 +36,13 @@ pub(super) fn project(
     ctx: &DecodeContext<'_>,
     ir: &mut CadIr,
     tree: Option<&Tree<'_>>,
-    constraints: &[ConstraintRecord],
-    operations: &[OperationRecord],
+    records: &Records<'_>,
+    scope: &ProductDefinitionId,
     losses: &mut Vec<LossNote>,
 ) -> Result<Vec<ContainerId>, CodecError> {
-    let operation_records = operations
+    let (constraints, compact) = (records.constraints, records.compact);
+    let operation_records = records
+        .operations
         .iter()
         .map(|record| (&record.id, record))
         .collect::<BTreeMap<_, _>>();
@@ -54,6 +59,7 @@ pub(super) fn project(
         sketches: Vec::new(),
         constraints: Vec::new(),
         charges: Charges::default(),
+        compact: compact.map(Compact::new),
     };
     let mut group = BTreeSet::new();
     let mut sets = Vec::new();
@@ -146,8 +152,12 @@ pub(super) fn project(
         containers,
         sketches,
         constraints,
+        compact,
         ..
     } = stated;
+    if let Some(compact) = compact {
+        compact.finish(ctx, ir, scope, losses)?;
+    }
     ir.design.features.extend(features);
     ir.design.features.sort_by(|a, b| a.id.cmp(&b.id));
     ir.design.containers.extend(containers);
@@ -232,6 +242,8 @@ struct Statements<'c, 'l> {
     sketches: Vec<Sketch>,
     constraints: Vec<SketchConstraint<Planar>>,
     charges: Charges,
+    /// The compact-form records and their statements.
+    compact: Option<Compact<'l>>,
 }
 
 impl Statements<'_, '_> {
@@ -342,7 +354,10 @@ impl Statements<'_, '_> {
                 Operation::Unread
             }
         };
-        let stated = operations::design(&operation, place, NativeOptions::new())?;
+        let mut stated = operations::design(&operation, place, NativeOptions::new())?;
+        if let (Some(compact), Ok(class)) = (self.compact.as_mut(), class) {
+            compact.feature(self.ctx, member.entity_id, &id, class, place, &mut stated)?;
+        }
         self.push(id, stated, native_ref)
     }
 
