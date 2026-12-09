@@ -2037,6 +2037,85 @@ A design object that the decoder admits as a plane or a sketch states one native
 
 The root also lists records that hold no operation: `MechanicalPartProperties` (the part's properties), `TTRSSet` (its annotation set), `RelationSet` and `ParameterSet` (its relation and parameter sets), `String` (a parameter), `GSMWSupportSet` (its work-on-support set), and `StDynAnalysisRootNodeFeature` (its analysis root).
 
+#### 7.3.3 Compact design records: sketches, values, and extrusions
+
+This subsection gives the records of a compact-form part graph that hold a sketch, its geometry, a scalar value, and the operands of a `Pad` or `Pocket`. Each such record is a `7C05` entity record paired with a `7C09` object record (§7.3.2).
+
+**Record owner.** The head of a paired `7C09` record, between the record's six-byte frame head and its `7C0A` payload, is:
+
+```text
+head  := <lead> 01 <type> <owner> ...        lead 14 or 54
+       | 1C 01 <type> <word> <owner> ...
+token := 80 <value:u32le> | <81..D0> | <D1..E4> <low>
+```
+
+Each of `type`, `word`, and `owner` is one `token`. A one-byte token `b` has the value `b - 0x81`. A two-byte token has the value `(b - 0xD1) * 256 + low`. `owner` is the entity of the record that owns this record. A sketch owns its geometry records. A feature or a set owns a sketch. A feature owns its limit, axis, and profile records.
+
+**Attribute entries.** The `7C07` value payload of a record with record lead `00` is a list of attribute entries that ends with one `FE`:
+
+```text
+payload := entry* FE
+entry   := field token (E8 | E9 flag:u8) type:u16 value FE [FE]
+```
+
+`field` is a field tag or a wide field (§7.3.2) and selects the attribute's name in the catalog. The second byte of `type` gives the value kind:
+
+| Kind byte | Value |
+|---|---|
+| `07` | scalar list |
+| `0A` | byte block `37 <count> 81 <count - 1 bytes>` |
+| `17` | object reference; the `7C0A` segment of the same field holds the entity |
+| `1A` | component list; the `7C0A` segment of the same field holds the entities |
+| `1C` | integer, as `37 <token>` |
+
+An entry whose value is absent or is the single byte `37` closes with `FE FE` where another entry follows.
+
+A scalar list is `37 <count> 81 <scalar>{count}`. `count` is one `token`. A `scalar` is `E6 <f64le>`, `E7` (the value one), `E8` (the value zero), or `E9` (the value minus one).
+
+**Data blocks.** The attribute `DataBloc` is a scalar list. Its form follows from the class of its record. Lengths are millimetres and angles are radians.
+
+| Class | Scalars | Meaning |
+|---|---|---|
+| `SketchSupport` | `hx hy hz vx vy vz ox oy oz` | the first axis `H`, the second axis `V`, and the origin of the sketch plane in part coordinates; the sketch normal is `H × V` |
+| `2DPoint` | `u v` | the point |
+| `2DLine` | `u v du dv t0 t1 sense` | the segment from `(u, v) + t0 (du, dv)` to `(u, v) + t1 (du, dv)`; `(du, dv)` is a unit vector |
+| `2DCircle` | `u v 0 r t0 t1 sense` | center `(u, v)` and radius `r`; the stored start is at the angle `t0` and the stored end at `t1`, measured from `H` toward `V` |
+| `2DEllipse` | `u v 0 a b 0 0 sense` | a full ellipse with center `(u, v)`, radius `a` along `H`, and radius `b` along `V` |
+
+A `2DCircle` with `sense` `E7` runs counterclockwise from `t0` to `t1`. With `sense` `E9` it runs clockwise from `t0` to `t1`. A `2DCircle` whose ends are equal or one full turn apart is a full circle.
+
+A `2DLine` record's `7C0A` segments `StartPoint` and `EndPoint` each select the `2DPoint` record at that end. A `2DCircle` record's segment `Center` selects the `2DPoint` at its center, and an arc also has `StartPoint` and `EndPoint`. The selected point is at the curve's computed end.
+
+**Sketch.** A `PRTSketch` record's `7C0A` segment `AbsoluteAxis` selects its `SketchSupport` record. The geometry of the sketch is each `2DPoint`, `2DLine`, `2DCircle`, and `2DEllipse` record whose owner is the sketch. The `SketchSupport` record's segment `GenerElts` selects the plane or face that supports the sketch.
+
+A sketch that a set's `_FtrList` lists is a member of the feature tree. A sketch whose owner is a `Pad`, `Pocket`, or `Hole` record is no tree member: that feature's `_FtrList` lists it.
+
+**Scalar value records.** A record with record lead `02` and a class of `LENGTH`, `ANGLE`, or `Real` holds one scalar in its record suffix (§7.3). Its definition prefix is `00 00 <class> <role>`: `role` is a field that names the attribute of the owner that the value fills, such as `Length`, `Radius`, `Offset`, `Angle`, or `Diameter`. A `LENGTH` scalar is millimetres. An `ANGLE` scalar is degrees.
+
+**Extrusion.** A `Pad` or `Pocket` record has these `7C0A` segments:
+
+| Segment | Selects |
+|---|---|
+| `Profile` | a `Profile` record; its `ProfileList` list has one item, the profile `PRTSketch` |
+| `Direction` | an `Axis1` record |
+| `EndLimit` | the `Limit` record of the first limit |
+| `StartLimit` | the `Limit` record of the second limit |
+
+The `Axis1` record's segment `Direction` selects the same `Profile` record where the extrusion is along the normal of the profile sketch. Its integer attribute `Rev` is `81` where the direction is the sketch normal `H × V`, and `82` where the direction is the opposite. An `Axis1` record whose `Direction` selects the entity that the sketch's `GenerElts` selects extrudes along the normal of that support. The decoder states this case along the sketch normal and reports `design.extrude-direction-assumed`.
+
+A `Limit` record's segment `Type` selects a `PrismLimitType` record whose suffix atom is the limit type, and its segment `Length` selects a `LENGTH` value record. Limit type `1` is a length. With the first length `L1`, the second length `L2`, and the direction `d`, the material lies from `-L2 d` to `L1 d`, measured from the sketch plane. Each length is signed. The decoder does not state a span where a limit has another type, and reports `design.extrude-limit-unread`.
+
+**Sizes of other features.** These value records give a feature's size:
+
+| Feature class | Value record | Meaning |
+|---|---|---|
+| `EdgeFillet` | `Radius`, owned by a `CstEdgeRibbon` record that the fillet owns | the radius of that ribbon |
+| `Draft` | `Angle`, owned by the draft | the draft angle |
+| `Hole` | `Diameter`, owned by the hole | the hole diameter |
+| `Shell` | `IntOffset` and `ExtOffset`, owned by the shell | the inside and the outside thickness |
+
+**Transfer.** The decoder states each sketch with its plane and its geometry, each `Pad` and `Pocket` with its profile sketch, its direction, and its span, and each scalar value record as a parameter of the tree feature that owns it through the chain of record owners. A feature that owns several value records of one role names them `<role>.<n>`, with `n` from 1 in entity order. A geometry record with no `DataBloc`, or with a `DataBloc` of another form, is not stated, and the decoder reports `design.sketch-geometry-unread`. A value record that no stated feature owns is not stated, and the decoder reports `design.values-unowned`. The decoder states no construction flag and no constraint of a compact-form sketch, and reports `design.sketch-flags-unread`.
+
 ### 7.4 `7C0B` visualization value blocks
 
 ```text

@@ -308,6 +308,15 @@ current levels require those matrices and representative fixtures.
   one sketch identity and one unresolved sketch history node. The transfer
   does not assign placement, geometry, profiles, or constraints. A `PRTSketch`
   or `Sketch` field class alone does not establish a sketch instance.
+- A compact-form part graph transfers each `PRTSketch` that the feature tree
+  lists, or that a listed feature owns, with its plane and its `2DPoint`,
+  `2DLine`, `2DCircle`, and `2DEllipse` geometry (`catia.md` §7.3.3). A `Pad`
+  or `Pocket` transfers its profile sketch, its direction, and its two length
+  limits. Each `LENGTH`, `ANGLE`, and `Real` value record that a listed
+  feature owns transfers as a parameter of that feature. An `EdgeFillet`
+  radius, a `Draft` angle, a `Hole` diameter, and a `Shell` thickness bind
+  their value records. Construction state, constraints, limits of a type
+  other than a length, and hole extents do not transfer.
 - An exact ordered owner-record reference from a transferred `Sketch` can
   retain one native sketch entity when its selected child owner group resolves
   to one child design object containing exactly one complete `2DPoint` field

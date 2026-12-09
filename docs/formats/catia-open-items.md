@@ -158,6 +158,8 @@ This document uses ASD-STE100 Simplified Technical English. Record names, field 
 
 **Known.** `catia.md` §7.3 preserves immediate design-object incidence, structural ancestry, reference-list order, and serialized field positions. These relations do not establish direct parameter membership or collection position. A solver roster can include non-parameter entities and omit a typed scalar in the same structural group. Typed scalar parameters retain their values and native identities at document scope. Their neutral source-order ordinals do not assert feature collection order.
 
+**Note.** In the compact record form the chain of record owners gives the feature that owns each scalar value record (`catia.md` §7.3.3). It gives no position.
+
 **Need.** We must identify a complete ordered member incidence and validate it against producer collections with direct and recursive membership distinguished. Byte position and partial solver rosters cannot supply that incidence.
 
 ### DI-28. Camera, capture, and annotation relations
@@ -235,6 +237,46 @@ This document uses ASD-STE100 Simplified Technical English. Record names, field 
 **Known.** A body lists a `UdfFeature` record whose payload uses wide fields and field-of values, including `UdfShapeIn` (`catia.md` §7.3.2). The same part has an `Assemble` record outside the body and set member lists. Its `_FtrList` gives its result record followed by its tool body. CADIR v11 §6 `TemplateInstance` holds the template body's features and an `Assemble` that unions that body into the body before the instance. The decoder states the `UdfFeature` as `Unresolved { TemplateInstance }` and places the tool body at the scope root, with `design.sets-unlisted` naming the `Assemble` that selects it.
 
 **Need.** Two saves of one part that differ in one control: a part with one user feature instance in its main body, then the same part with a second instance of the same template. Compare the segments of each `UdfFeature` payload with the entity token of each `Assemble` record whose tool is that instance's body.
+
+### DI-37. Extrusion limit types other than a length
+
+**Question.** Which limit does each `PrismLimitType` value other than `1` select, and what do `Length` and `OffsetFromSurface` hold for it?
+
+**Known.** `catia.md` §7.3.3 gives limit type `1` as a length. A `Limit` record of another type also has a `Length` value record, and can have an `OffsetFromSurface` value record.
+
+**Need.** Saves of one pocket with each limit type the application offers, each with a known offset.
+
+### DI-38. Construction state of compact-form sketch geometry
+
+**Question.** Which attribute of a `2DPoint`, `2DLine`, or `2DCircle` record marks construction geometry?
+
+**Known.** `catia.md` §7.3.3 gives the geometry of each record. Geometry records carry the attributes `Sense`, `ReportName`, `MngFlgs`, and `ComplexCst` in several combinations. None is established as the construction state.
+
+**Need.** Two saves of one sketch that differ in the construction state of one line.
+
+### DI-39. Third scalar of a `2DCircle` and `2DEllipse` data block, and the ellipse interval
+
+**Question.** What does the third scalar of a `2DCircle` or `2DEllipse` `DataBloc` hold where it is not zero? Which scalars bound an elliptical arc?
+
+**Known.** `catia.md` §7.3.3 gives both forms with a third scalar of zero, and the ellipse as a full ellipse with its first radius along `H`. The decoder does not state a record whose third scalar is not zero.
+
+**Need.** Saves of a rotated ellipse and of an elliptical arc with known angles.
+
+### DI-40. Normal of a sketch support
+
+**Question.** Where an `Axis1` record selects the support of the profile sketch, is the direction for `Rev` `81` the sketch normal `H × V` in every case?
+
+**Known.** `catia.md` §7.3.3 gives this case. The `SketchSupport` record has an integer attribute `GenerSense`. Its relation to the sketch normal is not established.
+
+**Need.** Saves of one pad on a sketch whose support is reversed, and on one that is not.
+
+### DI-41. Sign of a draft angle and extent of a hole
+
+**Question.** Against which direction is the `Angle` of a `Draft` record measured? Which `HoleLimit` attribute selects a blind or a through hole?
+
+**Known.** `catia.md` §7.3.3 gives the draft `Angle` and the hole `Diameter` value records. A `HoleLimit` record owns `Depth` and `Angle` value records. The decoder states the draft angle with its stored sign and states no hole extent.
+
+**Need.** Saves of one draft with each pull direction, and of one hole with each extent type.
 
 ## 3. Standard nested `V5_CFV2`
 
